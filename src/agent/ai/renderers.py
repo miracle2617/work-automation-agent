@@ -482,22 +482,23 @@ def render_spreadsheet(spec: SpreadsheetSpec, path: Path) -> dict[str, Any]:
 
 
 # ====================================================================== DOCX
-def render_word(spec: WordSpec, path: Path) -> dict[str, Any]:
-    from docx import Document
-    from docx.enum.text import WD_BREAK
-    from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
-    from docx.shared import Cm, Pt, RGBColor
+class WordWriter:
+    """Appends styled blocks to a python-docx Document (new or existing)."""
 
-    colors = THEMES[spec.theme]
-    primary = RGBColor.from_string(colors["primary"])
+    def __init__(self, document, theme: str = "navy") -> None:
+        from docx.shared import RGBColor
 
-    document = Document()
-    for section in document.sections:
-        section.top_margin = section.bottom_margin = Cm(2.2)
-        section.left_margin = section.right_margin = Cm(2.4)
+        self.document = document
+        self.colors = THEMES.get(theme, THEMES["navy"])
+        self.primary = RGBColor.from_string(self.colors["primary"])
+        self.tables = 0
 
-    def east_asian(style_or_run, name=FONT):
+    # -- styles --------------------------------------------------------
+    @staticmethod
+    def east_asian(style_or_run, name: str = FONT) -> None:
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
         rpr = style_or_run.element.get_or_add_rPr()
         fonts = rpr.find(qn("w:rFonts"))
         if fonts is None:
@@ -506,24 +507,73 @@ def render_word(spec: WordSpec, path: Path) -> dict[str, Any]:
         for attr in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
             fonts.set(qn(attr), name)
 
-    normal = document.styles["Normal"]
-    normal.font.size = Pt(10.5)
-    east_asian(normal)
-    normal.paragraph_format.space_after = Pt(6)
-    normal.paragraph_format.line_spacing = 1.3
-    for style_name, size in (("Title", 24), ("Heading 1", 16), ("Heading 2", 13), ("Heading 3", 11.5)):
-        style = document.styles[style_name]
-        east_asian(style)
-        style.font.size = Pt(size)
-        style.font.color.rgb = primary
-        style.font.bold = True
+    def setup_new_document(self) -> None:
+        from docx.shared import Cm, Pt
 
-    def add_runs(paragraph, value: str):
+        document = self.document
+        for section in document.sections:
+            section.top_margin = section.bottom_margin = Cm(2.2)
+            section.left_margin = section.right_margin = Cm(2.4)
+        normal = document.styles["Normal"]
+        normal.font.size = Pt(10.5)
+        self.east_asian(normal)
+        normal.paragraph_format.space_after = Pt(6)
+        normal.paragraph_format.line_spacing = 1.3
+        for style_name, size in (("Title", 24), ("Heading 1", 16), ("Heading 2", 13), ("Heading 3", 11.5)):
+            style = document.styles[style_name]
+            self.east_asian(style)
+            style.font.size = Pt(size)
+            style.font.color.rgb = self.primary
+            style.font.bold = True
+
+    def add_title_block(self, title: str, subtitle=None, author=None, date=None) -> None:
+        from docx.shared import Pt, RGBColor
+
+        self.document.add_paragraph(title, style="Title")
+        if subtitle:
+            run = self.document.add_paragraph().add_run(subtitle)
+            run.font.size = Pt(13)
+            run.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
+        meta = "  |  ".join(v for v in (author, date) if v)
+        if meta:
+            run = self.document.add_paragraph().add_run(meta)
+            run.font.size = Pt(9.5)
+            run.font.color.rgb = RGBColor(0x80, 0x80, 0x80)
+
+    def add_page_number_footer(self) -> None:
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
+        footer = self.document.sections[0].footer.paragraphs[0]
+        footer.alignment = 1
+        run = footer.add_run()
+        for tag, attrs in (("w:fldChar", {"w:fldCharType": "begin"}), ("w:instrText", None),
+                           ("w:fldChar", {"w:fldCharType": "end"})):
+            el = OxmlElement(tag)
+            if attrs:
+                for k, v in attrs.items():
+                    el.set(qn(k), v)
+            else:
+                el.set(qn("xml:space"), "preserve")
+                el.text = "PAGE"
+            run._r.append(el)
+
+    # -- blocks --------------------------------------------------------
+    def _style(self, name: str, fallback: str = "Normal"):
+        try:
+            return self.document.styles[name]
+        except KeyError:
+            return self.document.styles[fallback]
+
+    def add_runs(self, paragraph, value: str) -> None:
         for segment, bold in split_bold(value):
             run = paragraph.add_run(segment)
             run.bold = bold or None
 
-    def shade(cell, hex_color: str):
+    def shade(self, cell, hex_color: str) -> None:
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
         tc_pr = cell._tc.get_or_add_tcPr()
         shd = OxmlElement("w:shd")
         shd.set(qn("w:val"), "clear")
@@ -531,90 +581,77 @@ def render_word(spec: WordSpec, path: Path) -> dict[str, Any]:
         shd.set(qn("w:fill"), hex_color)
         tc_pr.append(shd)
 
-    def list_items(items: Iterable[str], numbered: bool):
-        for item in items:
-            level, content = _bullet_level(item)
-            base = "List Number" if numbered else "List Bullet"
-            style = base if level == 0 else f"{base} 2"
-            add_runs(document.add_paragraph(style=style), content)
+    def add_table(self, data: TableSpec, caption=None) -> None:
+        from docx.shared import Pt, RGBColor
 
-    # title block
-    document.add_paragraph(spec.title, style="Title")
-    if spec.subtitle:
-        p = document.add_paragraph()
-        run = p.add_run(spec.subtitle)
-        run.font.size = Pt(13)
-        run.font.color.rgb = RGBColor(0x59, 0x59, 0x59)
-    meta = "  |  ".join(v for v in (spec.author, spec.date) if v)
-    if meta:
-        p = document.add_paragraph()
-        run = p.add_run(meta)
-        run.font.size = Pt(9.5)
-        run.font.color.rgb = RGBColor(0x80, 0x80, 0x80)
+        document = self.document
+        if caption:
+            run = document.add_paragraph().add_run(caption)
+            run.bold = True
+            run.font.size = Pt(9.5)
+        n_cols = max(len(data.headers), 1)
+        tbl = document.add_table(rows=1, cols=n_cols)
+        try:
+            tbl.style = "Table Grid"
+        except (KeyError, ValueError):
+            pass
+        for c, head in enumerate(data.headers):
+            cell = tbl.rows[0].cells[c]
+            cell.text = ""
+            run = cell.paragraphs[0].add_run(str(head))
+            run.bold = True
+            run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+            self.shade(cell, self.colors["primary"])
+        for r_idx, row in enumerate(data.rows):
+            cells = tbl.add_row().cells
+            for c in range(n_cols):
+                value = row[c] if c < len(row) else ""
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    cells[c].text = f"{value:,}"
+                    cells[c].paragraphs[0].alignment = 2  # right
+                else:
+                    cells[c].text = "" if value is None else str(value)
+                if r_idx % 2 == 1:
+                    self.shade(cells[c], self.colors["light"])
+        document.add_paragraph()
+        self.tables += 1
 
-    tables = 0
-    for block in spec.blocks:
+    def add_block(self, block: BlockSpec) -> None:
+        from docx.enum.text import WD_BREAK
+
+        document = self.document
         kind = block.type
         if kind == "heading" and block.text:
-            document.add_heading(block.text, level=min(max(block.level, 1), 3))
+            document.add_paragraph(block.text, style=self._style(f"Heading {min(max(block.level, 1), 3)}"))
         elif kind == "paragraph" and block.text:
             for chunk in block.text.split("\n\n"):
-                add_runs(document.add_paragraph(), chunk.strip())
+                self.add_runs(document.add_paragraph(), chunk.strip())
         elif kind == "quote" and block.text:
-            add_runs(document.add_paragraph(style="Intense Quote"), block.text)
+            self.add_runs(document.add_paragraph(style=self._style("Intense Quote", "Quote")), block.text)
         elif kind in ("bullets", "numbered"):
-            list_items(block.items, numbered=kind == "numbered")
+            base = "List Number" if kind == "numbered" else "List Bullet"
+            for item in block.items:
+                level, content = _bullet_level(item)
+                style = self._style(base if level == 0 else f"{base} 2", base)
+                self.add_runs(document.add_paragraph(style=style), content)
         elif kind == "table" and block.table:
-            data = block.table
-            if block.caption:
-                cap = document.add_paragraph()
-                run = cap.add_run(block.caption)
-                run.bold = True
-                run.font.size = Pt(9.5)
-            n_cols = max(len(data.headers), 1)
-            tbl = document.add_table(rows=1, cols=n_cols)
-            tbl.style = "Table Grid"
-            for c, head in enumerate(data.headers):
-                cell = tbl.rows[0].cells[c]
-                cell.text = ""
-                run = cell.paragraphs[0].add_run(str(head))
-                run.bold = True
-                run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-                shade(cell, colors["primary"])
-            for r_idx, row in enumerate(data.rows):
-                cells = tbl.add_row().cells
-                for c in range(n_cols):
-                    value = row[c] if c < len(row) else ""
-                    if isinstance(value, (int, float)) and not isinstance(value, bool):
-                        cells[c].text = f"{value:,}"
-                        cells[c].paragraphs[0].alignment = 2  # right
-                    else:
-                        cells[c].text = "" if value is None else str(value)
-                    if r_idx % 2 == 1:
-                        shade(cells[c], colors["light"])
-            document.add_paragraph()
-            tables += 1
+            self.add_table(block.table, block.caption)
         elif kind == "page_break":
             document.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 
-    # page number in footer
-    footer = document.sections[0].footer.paragraphs[0]
-    footer.alignment = 1
-    run = footer.add_run()
-    for tag, attrs in (("w:fldChar", {"w:fldCharType": "begin"}),
-                       ("w:instrText", None),
-                       ("w:fldChar", {"w:fldCharType": "end"})):
-        el = OxmlElement(tag)
-        if attrs:
-            for k, v in attrs.items():
-                el.set(qn(k), v)
-        else:
-            el.set(qn("xml:space"), "preserve")
-            el.text = "PAGE"
-        run._r.append(el)
 
+def render_word(spec: WordSpec, path: Path) -> dict[str, Any]:
+    from docx import Document
+
+    document = Document()
+    writer = WordWriter(document, spec.theme)
+    writer.setup_new_document()
+    writer.add_title_block(spec.title, spec.subtitle, spec.author, spec.date)
+    for block in spec.blocks:
+        writer.add_block(block)
+    writer.add_page_number_footer()
     document.core_properties.title = spec.title
     if spec.author:
         document.core_properties.author = spec.author
     document.save(path)
-    return {"blocks": len(spec.blocks), "tables": tables}
+    return {"blocks": len(spec.blocks), "tables": writer.tables}

@@ -85,7 +85,7 @@ SLIDES = {
 
 @pytest.fixture()
 def settings(tmp_path: Path) -> Settings:
-    return Settings({"AGENT_OUTPUT_DIR": str(tmp_path)})
+    return Settings({"AGENT_OUTPUT_DIR": str(tmp_path), "AGENT_EXCEL_MCP": "off"})
 
 
 # ------------------------------------------------------------------ tests
@@ -176,7 +176,10 @@ def test_max_tokens_truncation_is_not_rendered(settings: Settings) -> None:
 
 def test_format_restriction_limits_tools(settings: Settings) -> None:
     agent = DocumentAgent(settings=settings, client=object(), formats=["xlsx"])
-    assert [t["name"] for t in agent.tools] == ["create_spreadsheet"]
+    assert [t["name"] for t in agent.tools] == ["create_spreadsheet", "inspect_file"]
+    names = [t["name"] for t in DocumentAgent(settings=settings, client=object(), formats=["pptx"]).tools]
+    assert "create_presentation_from_design" in names and "edit_presentation" in names
+    assert "create_word_document" not in names
 
 
 def test_spreadsheet_formulas_and_totals(settings: Settings) -> None:

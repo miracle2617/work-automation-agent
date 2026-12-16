@@ -8,3 +8,5 @@ google-auth>=2.35
 google-auth-oauthlib>=1.2
 anthropic>=2.21
 pydantic>=2.7
+mcp>=2.2
+excel-mcp-server>=2.5

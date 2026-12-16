@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
+from agent.ai import packs
 from agent.ai.doc_agent import TOOLS, AgentResult, DocumentAgent, FORMAT_TO_TOOL
 from agent.core.config import Settings
 
@@ -125,22 +126,68 @@ def build_inputs(prompt: str, kind: str) -> dict:
     }
 
 
+def _cover_title_id(slug: str) -> Optional[int]:
+    """The cover's most prominent text shape (largest font)."""
+    from pptx import Presentation
+
+    from agent.ai.pptx_ops import iter_shapes
+
+    cover = Presentation(packs.PACKS_DIR / slug / "template.pptx").slides[0]
+    best, best_size = None, -1.0
+    for shape in iter_shapes(cover.shapes):
+        if not (shape.has_text_frame and shape.text_frame.text.strip()):
+            continue
+        sizes = [r.font.size.pt for p in shape.text_frame.paragraphs for r in p.runs if r.font.size]
+        size = max(sizes) if sizes else 0.0
+        if size > best_size:
+            best, best_size = shape.shape_id, size
+    return best
+
+
+def build_design_inputs(prompt: str, design: str) -> dict:
+    """Whole template of a pack with the cover title replaced (offline preview of a pack)."""
+    slug = packs.resolve_slug(design)
+    count = len(packs._template_digest(slug, packs.PACKS_DIR))
+    title_id = _cover_title_id(slug)
+    first = {str(title_id): _topic(prompt)} if title_id is not None else {}
+    slides = [{"template_slide": 1, "texts": first}] + [{"template_slide": n} for n in range(2, count + 1)]
+    return {"filename": f"{_safe(_topic(prompt))}_{slug}.pptx", "design": slug, "slides": slides}
+
+
 class OfflineDocumentAgent:
     """Same interface as DocumentAgent.run, without calling any API."""
 
-    def __init__(self, settings: Optional[Settings] = None, formats: Optional[list[str]] = None) -> None:
-        self._agent = DocumentAgent(settings=settings, client=object(), formats=formats)
+    def __init__(
+        self,
+        settings: Optional[Settings] = None,
+        formats: Optional[list[str]] = None,
+        design: Optional[str] = None,
+    ) -> None:
+        self._agent = DocumentAgent(settings=settings, client=object(), formats=formats, excel_mcp="off")
         self.formats = formats
+        self.design = design
 
     def run(self, prompt: str, attachments: Optional[list[Path]] = None) -> AgentResult:
         files = []
         for kind in self.formats or detect_formats(prompt):
-            text, is_error, generated = self._agent.execute_tool(FORMAT_TO_TOOL[kind], build_inputs(prompt, kind))
+            if kind == "pptx" and self.design:
+                name, payload = "create_presentation_from_design", build_design_inputs(prompt, self.design)
+            else:
+                name, payload = FORMAT_TO_TOOL[kind], build_inputs(prompt, kind)
+            text, is_error, generated = self._agent.execute_tool(name, payload)
             if is_error:
                 raise RuntimeError(text)
             files.append(generated)
-        message = "오프라인 템플릿 모드로 만들었습니다(예시 내용). 실제 내용을 채우려면 Anthropic API 자격증명을 설정하고 --offline 없이 실행하세요."
+        message = (
+            "오프라인 템플릿 모드로 만들었습니다(예시 내용). 실제 내용을 채우려면 Anthropic API 자격증명을 "
+            "설정하고 --offline 없이 실행하세요."
+        )
+        if self.design:
+            message += f" 디자인 팩 '{self.design}'의 원본 템플릿 전체를 표지 제목만 바꿔 넣었습니다."
         return AgentResult(files=files, message=message)
 
+    def close(self) -> None:
+        pass
 
-__all__ = ["OfflineDocumentAgent", "detect_formats", "build_inputs", "TOOLS"]
+
+__all__ = ["OfflineDocumentAgent", "detect_formats", "build_inputs", "build_design_inputs", "TOOLS"]

@@ -7,6 +7,9 @@ Usage:
     python -m agent workflow run meeting_to_doc --demo
     python -m agent make "3분기 영업 실적 보고 PPT 만들어줘"
     python -m agent make "팀 예산 관리 엑셀" --format xlsx --input data.csv
+    python -m agent make "투자자 IR 발표" --design ppt-goldman-ir-deck
+    python -m agent edit 보고서.docx "2장 끝에 요약 표 추가해줘"
+    python -m agent designs 다크
     python -m agent chat
 """
 
@@ -72,16 +75,30 @@ def _cmd_workflow_run(name: str, demo: bool, settings: Settings) -> int:
     return 0 if result.ok else 1
 
 
+_TOOL_LABELS = {
+    "create_presentation": "파워포인트(기본 테마) 작성",
+    "create_presentation_from_design": "디자인 팩으로 파워포인트 작성",
+    "create_spreadsheet": "엑셀 작성",
+    "create_word_document": "워드 작성",
+    "list_design_packs": "디자인 팩 검색",
+    "describe_design_pack": "디자인 팩 템플릿 읽는 중",
+    "inspect_file": "파일 구조 확인",
+    "edit_presentation": "파워포인트 수정",
+    "edit_word_document": "워드 수정",
+}
+
+
 def _print_event(kind: str, data: dict) -> None:
-    labels = {
-        "create_presentation": "파워포인트",
-        "create_spreadsheet": "엑셀",
-        "create_word_document": "워드",
-    }
     if kind == "tool_start":
-        print(f"  … {labels.get(data['tool'], data['tool'])} 문서 작성 중", flush=True)
+        tool = data["tool"]
+        label = _TOOL_LABELS.get(tool) or (f"엑셀: {tool[6:]}" if tool.startswith("excel_") else tool)
+        print(f"  … {label}", flush=True)
     elif kind == "file":
         print(f"  ✓ 저장: {data['path']}", flush=True)
+    elif kind == "backup":
+        print(f"  ↺ 원본 백업: {data['path']}", flush=True)
+    elif kind == "excel_mcp":
+        print(f"  · 엑셀 MCP: {data['status']}", flush=True)
     elif kind == "retry":
         print("  … 출력 형식 오류로 다시 요청합니다", flush=True)
 
@@ -91,7 +108,9 @@ def _build_doc_agent(args: argparse.Namespace, settings: Settings):
     if args.offline:
         from agent.ai.offline import OfflineDocumentAgent
 
-        return OfflineDocumentAgent(settings=settings, formats=formats)
+        return OfflineDocumentAgent(settings=settings, formats=formats, design=args.design)
+    from pathlib import Path
+
     from agent.ai.doc_agent import DocumentAgent
 
     return DocumentAgent(
@@ -99,6 +118,9 @@ def _build_doc_agent(args: argparse.Namespace, settings: Settings):
         model=args.model,
         effort=args.effort,
         formats=formats,
+        design=args.design,
+        edit_files=[Path(p) for p in (args.edit or [])],
+        excel_mcp="off" if args.no_excel_mcp else None,
         on_event=_print_event,
     )
 
@@ -131,19 +153,45 @@ def _run_doc_request(agent, prompt: str, attachments: list[str]) -> int:
     return 0
 
 
+def _with_agent(args: argparse.Namespace, settings: Settings, body) -> int:
+    from agent.ai.packs import PackError
+
+    try:
+        agent = _build_doc_agent(args, settings)
+    except (ConfigurationError, PackError, ValueError) as exc:
+        print(f"오류: {exc}", file=sys.stderr)
+        return 2
+    try:
+        return body(agent)
+    finally:
+        agent.close()
+
+
 def _cmd_make(args: argparse.Namespace, settings: Settings) -> int:
     prompt = " ".join(args.prompt).strip()
     if not prompt:
         print("만들 문서를 설명하는 요청을 입력하세요.", file=sys.stderr)
         return 2
-    return _run_doc_request(_build_doc_agent(args, settings), prompt, args.input or [])
+    return _with_agent(args, settings, lambda agent: _run_doc_request(agent, prompt, args.input or []))
 
 
-def _cmd_chat(args: argparse.Namespace, settings: Settings) -> int:
-    agent = _build_doc_agent(args, settings)
+def _cmd_edit(args: argparse.Namespace, settings: Settings) -> int:
+    args.edit = [args.file] + (args.edit or [])
+    prompt = " ".join(args.prompt).strip()
+    if not prompt:
+        print("무엇을 고칠지 입력하세요.", file=sys.stderr)
+        return 2
+    return _with_agent(args, settings, lambda agent: _run_doc_request(agent, prompt, args.input or []))
+
+
+def _chat_loop(agent, initial_attachments: list[str]) -> int:
+    from pathlib import Path
+
+    from agent.ai.packs import PackError, resolve_slug
+
     print("문서 자동화 에이전트입니다. 만들 문서를 말씀하세요. 이어서 수정 요청도 할 수 있습니다.")
-    print("첨부: '/첨부 경로' · 종료: '/종료' 또는 Ctrl+D")
-    pending: list[str] = list(args.input or [])
+    print("명령: /첨부 경로 · /열기 경로(편집할 파일) · /디자인 팩이름 · /디자인목록 [검색어] · /종료")
+    pending: list[str] = list(initial_attachments)
     while True:
         try:
             line = input("\n요청> ").strip()
@@ -154,25 +202,72 @@ def _cmd_chat(args: argparse.Namespace, settings: Settings) -> int:
             continue
         if line in ("/종료", "/exit", "/quit"):
             return 0
-        if line.startswith(("/첨부 ", "/attach ")):
-            pending.append(line.split(" ", 1)[1].strip())
-            print(f"  첨부 예약: {pending[-1]}")
+        command, _, rest = line.partition(" ")
+        rest = rest.strip()
+        try:
+            if command in ("/첨부", "/attach") and rest:
+                pending.append(rest)
+                print(f"  첨부 예약: {rest}")
+                continue
+            if command in ("/열기", "/open") and rest:
+                if not hasattr(agent, "open_file"):
+                    print("  오프라인 모드에서는 파일 편집을 지원하지 않습니다.")
+                    continue
+                print(f"  편집 대상: {agent.open_file(Path(rest))}")
+                continue
+            if command in ("/디자인", "/design") and rest:
+                agent.design = resolve_slug(rest)
+                print(f"  디자인 팩: {agent.design}")
+                continue
+            if command in ("/디자인목록", "/designs"):
+                _print_designs(rest or None)
+                continue
+        except (ConfigurationError, PackError) as exc:
+            print(f"  오류: {exc}")
             continue
         _run_doc_request(agent, line, pending)
         pending = []
 
 
+def _cmd_chat(args: argparse.Namespace, settings: Settings) -> int:
+    return _with_agent(args, settings, lambda agent: _chat_loop(agent, args.input or []))
+
+
+def _print_designs(query: str | None) -> None:
+    from agent.ai.packs import catalog_listing
+
+    rows = catalog_listing(query)
+    for row in rows:
+        print(f"- {row['slug']}  [{row['name']}] ({row['category']}, {row['slides']}장)")
+        print(f"    {row['summary']}")
+    print(f"\n총 {len(rows)}개. 사용: make \"...\" --design <slug>  /  미리보기: designs --gallery")
+
+
+def _cmd_designs(args: argparse.Namespace, settings: Settings) -> int:
+    if args.gallery:
+        from agent.ai.gallery import write_gallery
+
+        path = write_gallery(settings.output_dir / "design_gallery.html")
+        print(f"디자인 갤러리: {path}  (브라우저로 여세요)")
+        return 0
+    _print_designs(" ".join(args.query) or None)
+    return 0
+
+
 def _add_doc_options(sub: argparse.ArgumentParser) -> None:
     sub.add_argument(
         "--format", "-f", action="append", choices=("pptx", "xlsx", "docx"),
-        help="만들 형식 지정(여러 번 사용 가능). 생략하면 요청을 보고 자동 선택",
+        help="다룰 형식 제한(여러 번 사용 가능). 생략하면 요청을 보고 자동 선택",
     )
     sub.add_argument("--input", "-i", action="append", help="참고할 파일(xlsx, csv, docx, pptx, pdf, txt)")
+    sub.add_argument("--edit", "-e", action="append", help="수정할 파일(.pptx, .xlsx, .docx). 수정 전 자동 백업")
+    sub.add_argument("--design", "-d", help="파워포인트 디자인 팩 slug 또는 이름 (목록: designs)")
     sub.add_argument("--model", help="Claude 모델 ID (기본: AGENT_MODEL 또는 claude-opus-5-5)")
     sub.add_argument(
         "--effort", choices=("low", "medium", "high", "xhigh", "max"),
         help="추론 강도 (기본: AGENT_EFFORT 또는 medium)",
     )
+    sub.add_argument("--no-excel-mcp", action="store_true", help="엑셀 MCP 서버를 쓰지 않음")
     sub.add_argument("--offline", action="store_true", help="API 없이 템플릿으로 생성(예시 내용)")
 
 
@@ -196,8 +291,17 @@ def main(argv: list[str] | None = None) -> int:
     make_parser.add_argument("prompt", nargs="+", help="만들 문서에 대한 자연어 설명")
     _add_doc_options(make_parser)
 
+    edit_parser = subparsers.add_parser("edit", help="기존 PPT·엑셀·워드 파일을 자연어로 수정")
+    edit_parser.add_argument("file", help="수정할 파일")
+    edit_parser.add_argument("prompt", nargs="+", help="수정 요청")
+    _add_doc_options(edit_parser)
+
     chat_parser = subparsers.add_parser("chat", help="대화하며 문서를 만들고 수정")
     _add_doc_options(chat_parser)
+
+    designs_parser = subparsers.add_parser("designs", help="파워포인트 디자인 팩 목록·검색·갤러리")
+    designs_parser.add_argument("query", nargs="*", help="검색어(예: 다크, 컨설팅, IR)")
+    designs_parser.add_argument("--gallery", action="store_true", help="미리보기 이미지 갤러리 HTML 생성")
 
     args = parser.parse_args(argv)
     settings = Settings()
@@ -212,8 +316,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "make":
         return _cmd_make(args, settings)
+    if args.command == "edit":
+        return _cmd_edit(args, settings)
     if args.command == "chat":
         return _cmd_chat(args, settings)
+    if args.command == "designs":
+        return _cmd_designs(args, settings)
 
     parser.print_help()
     return 0

@@ -7,7 +7,7 @@ name = "work-automation-agent"
 version = "0.1.0"
 description = "Work automation agent: natural-language PPT/Excel/Word generation and app/API connectors"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "openpyxl>=3.1",
@@ -20,6 +20,8 @@ dependencies = [
     "google-auth-oauthlib>=1.2",
     "anthropic>=2.21",
     "pydantic>=2.7",
+    "mcp>=2.2",
+    "excel-mcp-server>=2.5",
 ]
 
 [project.scripts]

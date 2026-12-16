@@ -147,22 +147,33 @@ class WordSpec(_Spec):
 
 
 # ---------------------------------------------------------------- schema helper
-def tool_input_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """JSON schema for a tool, with ``$ref``s inlined and noisy titles removed."""
+def inline_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Inline ``$ref``s (``#/$defs/...``) and drop noisy ``title`` strings."""
 
-    schema = model.model_json_schema()
+    schema = copy.deepcopy(schema)
     defs = schema.pop("$defs", {})
 
-    def resolve(node: Any) -> Any:
+    def resolve(node: Any, depth: int = 0) -> Any:
+        if depth > 40:
+            return node
         if isinstance(node, dict):
-            if "$ref" in node:
+            if "$ref" in node and str(node["$ref"]).startswith("#/$defs/"):
                 target = copy.deepcopy(defs[node["$ref"].split("/")[-1]])
-                extra = {k: v for k, v in node.items() if k != "$ref"}
-                target.update(extra)
-                return resolve(target)
-            return {k: resolve(v) for k, v in node.items() if k != "title" or not isinstance(v, str)}
+                target.update({k: v for k, v in node.items() if k != "$ref"})
+                return resolve(target, depth + 1)
+            return {
+                k: resolve(v, depth + 1)
+                for k, v in node.items()
+                if k != "title" or not isinstance(v, str)
+            }
         if isinstance(node, list):
-            return [resolve(item) for item in node]
+            return [resolve(item, depth + 1) for item in node]
         return node
 
     return resolve(schema)
+
+
+def tool_input_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """JSON schema for a tool, built from a Pydantic model."""
+
+    return inline_schema(model.model_json_schema())

@@ -4,60 +4,90 @@ Relay처럼 앱·웹사이트·API를 연결해 반복 업무를 자동화하는
 
 엑셀·파워포인트·워드 문서, 회의록, Gmail, 네이버메일, 임의 REST API, Zapier 웹훅을 하나의 커넥터 인터페이스로 다룹니다. 새 앱은 커넥터 클래스 하나를 추가하는 방식으로 확장합니다.
 
-## ✨ 자연어로 PPT·엑셀·워드 만들기
+## ✨ 자연어 문서 자동화 에이전트 — PPT·엑셀·워드 생성·저장·편집
 
-프롬프트 한 줄이면 Claude가 내용을 기획하고, 에이전트가 실제 Office 파일(.pptx / .xlsx / .docx)을 만들어 `output/`에 저장합니다.
+프롬프트 한 줄이면 Claude가 내용을 기획하고, 에이전트가 실제 Office 파일(.pptx / .xlsx / .docx)을 만들어 `output/`에 저장합니다. 이미 있는 파일도 말로 고칠 수 있습니다.
+
+### 설치
 
 ```bash
-pip install -r requirements.txt
-ant auth login            # 또는 .env에 ANTHROPIC_API_KEY 설정
-
-# 한 번에 만들기 — 형식은 요청을 보고 자동 선택
-PYTHONPATH=src python -m agent make "2026년 3분기 영업 실적 보고 PPT 만들어줘. 매출 15% 성장, 신규 고객 120곳"
-PYTHONPATH=src python -m agent make "우리 팀 6명 2027년 1분기 예산 관리 엑셀"
-PYTHONPATH=src python -m agent make "사내 재택근무 운영 지침 보고서" --format docx
-
-# 여러 형식 동시에, 참고 자료 첨부(xlsx·csv·docx·pptx·pdf·txt)
-PYTHONPATH=src python -m agent make "이 매출 데이터로 경영진 보고 PPT와 요약 보고서" -i sales.xlsx -f pptx -f docx
-
-# 대화형: 만든 뒤 이어서 수정 요청
-PYTHONPATH=src python -m agent chat
-요청> 신입사원 온보딩 교육 자료 PPT 만들어줘
-요청> 3번째 슬라이드에 첫 주 일정표를 표로 넣고 테마를 초록색으로 바꿔줘
-
-# API 키 없이 시험(템플릿 + 예시 내용)
-PYTHONPATH=src python -m agent make "마케팅 전략 PPT와 예산 엑셀" --offline
+pip install -r requirements.txt   # Python 3.11+ (엑셀 MCP 서버 포함)
+ant auth login                    # 또는 .env에 ANTHROPIC_API_KEY 설정
 ```
 
-| 형식 | 자동으로 만들어지는 것 |
+### 사용 예
+
+```bash
+# 만들기 — 형식은 요청을 보고 자동 선택
+PYTHONPATH=src python -m agent make "2026년 3분기 영업 실적 보고 PPT. 매출 15% 성장, 신규 고객 120곳"
+PYTHONPATH=src python -m agent make "투자자 대상 IR 발표" --design ppt-goldman-ir-deck
+PYTHONPATH=src python -m agent make "고급스러운 다크 톤으로 신제품 런칭 키노트"      # 느낌만 말해도 팩 자동 선택
+PYTHONPATH=src python -m agent make "사내 재택근무 운영 지침 보고서" -f docx
+
+# 엑셀 — 함수를 몰라도 한 줄로 피벗·차트·대시보드
+PYTHONPATH=src python -m agent make "이 판매 데이터로 지역·제품별 피벗과 월별 추이 차트, 슬라이서가 있는 대시보드" -i sales.csv
+PYTHONPATH=src python -m agent edit 매출.xlsx "담당자별 합계 피벗 만들고, 목표 미달 행은 빨간색으로 표시해줘"
+
+# 기존 파일 편집 (원본은 output/backups/ 에 자동 백업)
+PYTHONPATH=src python -m agent edit 보고서.docx "2장 끝에 예산 요약 표를 추가하고 '가나다'를 '라마바'로 바꿔줘"
+PYTHONPATH=src python -m agent edit 발표.pptx "5번 슬라이드 차트를 최신 수치로 바꾸고 마지막 장은 삭제해줘"
+
+# 대화형: 만들고 이어서 수정
+PYTHONPATH=src python -m agent chat
+요청> /디자인 ppt-swiss-editorial-bold
+요청> 신입사원 온보딩 교육 자료 만들어줘
+요청> 3번째 슬라이드에 첫 주 일정표를 표로 넣어줘
+요청> /열기 ~/Documents/예산.xlsx
+요청> 부서별 예산 대비 실적 대시보드 시트 추가해줘
+
+# 디자인 팩 둘러보기
+PYTHONPATH=src python -m agent designs            # 60개 목록
+PYTHONPATH=src python -m agent designs 다크 IR     # 검색
+PYTHONPATH=src python -m agent designs --gallery  # 미리보기 이미지 갤러리 HTML
+
+# API 키 없이 시험 (예시 내용)
+PYTHONPATH=src python -m agent make "신제품 런칭" --offline -f pptx --design ppt-glassmorphism
+```
+
+### 기능
+
+| 영역 | 내용 |
 |---|---|
-| PowerPoint | 16:9 표지, 장 구분, 글머리표, 좌우 비교, 표, 네이티브 차트(막대·꺾은선·원형), 핵심 수치 카드, 핵심 메시지, 마무리 슬라이드, 발표자 노트, 6가지 색상 테마 |
-| Excel | 여러 시트, 서식 있는 머리글, 열 형식(정수·통화·백분율·날짜), 행 수식(`=C{row}*D{row}`), 합계 행(SUM), 차트, 틀 고정·자동 필터, 비고 |
-| Word | 제목·부제·작성자, 제목 1~3, 문단(**굵게**), 글머리표·번호 목록, 머리글 음영 표, 인용, 쪽 나눔, 쪽 번호, 한글 글꼴 |
+| **PPT 디자인 팩 60종** | [Design Diversity](https://github.com/epoko77-ai/design-diversity)의 PPT 팩 60개 전체 내장(컨설팅·IR·공공기관·테크·럭셔리·에디토리얼·파스텔 등). 팩마다 디자이너가 만든 원본 템플릿 약 20장(표지·요약·이슈트리·차트·로드맵·KPI·마무리…)을 **복제해 내용만 교체**하므로 디자인이 그대로 유지되고, 결과는 모두 편집 가능한 네이티브 PowerPoint 객체(텍스트·표·차트) |
+| 디자인 선택 | `--design slug/이름`, 채팅 `/디자인`, 또는 "고급스러운 다크 톤"처럼 느낌만 말하면 Claude가 팩을 검색해 선택. `designs --gallery`로 미리보기 |
+| **엑셀 (MCP)** | [excel-mcp-server](https://github.com/haris-musa/excel-mcp-server)의 도구 44개를 Claude가 직접 사용: 피벗 테이블·피벗 차트, 슬라이서·타임라인, 표, 차트 16종, 조건부 서식, 데이터 유효성, 스파크라인, 정렬·중복 제거, 이름 정의, 메모, 수식 추적 등 |
+| 엑셀 대시보드 | "대시보드 만들어줘" 한 줄 → 데이터 표 → KPI 카드(수식) → 관점별 피벗 + 피벗 차트 → 슬라이서 연결 → 조건부 서식·스파크라인 → 레이아웃 정리. 복잡한 수식 셀에는 쉬운 설명 메모 |
+| 새 문서 생성 | 엑셀: 서식·수식(`=C{row}*D{row}`)·합계·차트 / 워드: 제목 1~3, 목록, 표, 인용, 쪽 번호, 한글 글꼴 / PPT 기본 테마 6종 |
+| **편집** | PPT: 텍스트·표·차트 교체(서식 유지), 도형 삭제, 슬라이드 삭제·이동·복제, 노트 / 워드: 찾아 바꾸기, 문단 교체, 블록 삽입·삭제, 표 교체 / 엑셀: MCP 도구 전체. 원본 자동 백업, 작업은 전부 성공할 때만 저장 |
+| 참고 자료 | `-i`로 xlsx·csv·docx·pptx·pdf·txt 첨부 → 내용과 숫자를 근거로 작성 |
 
 ### 동작 방식
 
 ```mermaid
 flowchart LR
-    U[자연어 요청 + 첨부] --> A[DocumentAgent]
-    A -->|도구 정의: create_presentation / create_spreadsheet / create_word_document| C[Claude]
-    C -->|문서 사양 JSON| V[Pydantic 검증]
-    V -->|오류면 사유를 돌려보내 재작성| C
-    V --> R[렌더러: python-pptx / openpyxl / python-docx]
-    R --> F[output/*.pptx, *.xlsx, *.docx]
+    U[자연어 요청 + 첨부/편집 파일] --> A[DocumentAgent]
+    A <-->|도구 호출| C[Claude]
+    A --> G[생성: PPT·엑셀·워드 렌더러]
+    A --> P[디자인 팩 60종: 템플릿 슬라이드 복제 + 내용 교체]
+    A --> E[편집: PPT·워드 서식 유지 수정]
+    A <-->|MCP stdio| X[excel-mcp-server: 피벗·슬라이서·차트·조건부 서식…]
+    G & P & E & X --> F[output/*.pptx, *.xlsx, *.docx]
 ```
 
-- Claude는 문서를 "그리는" 대신 구조화된 사양(슬라이드·시트·블록)을 작성하고, 디자인은 로컬 렌더러가 일관되게 입힙니다.
-- 도구 입력은 Pydantic으로 검증하며, 맞지 않으면 파일을 만들지 않고 오류 내용을 Claude에게 돌려보내 고치게 합니다.
-- 같은 세션에서 같은 파일 이름으로 다시 만들면 수정본으로 덮어쓰고, 기존 파일과 이름이 겹치면 `_2`를 붙여 보존합니다.
-- 기본 모델은 `claude-opus-5-5`(`AGENT_MODEL`/`--model`로 변경), 추론 강도는 `medium`(`AGENT_EFFORT`/`--effort`). 정책상 거절된 요청은 서버 측 대체 모델(`fallbacks: "default"`)로 자동 재시도합니다.
-- 코드: `src/agent/ai/` — `doc_agent.py`(에이전트 루프), `specs.py`(문서 사양), `renderers.py`(파일 생성), `attachments.py`(첨부 읽기), `offline.py`(키 없는 템플릿 모드)
+- 도구 입력은 Pydantic으로 검증하고, 맞지 않으면 실행하지 않고 오류를 Claude에게 돌려보내 고치게 합니다.
+- 디자인 팩으로 만든 뒤 템플릿 예시 문구가 남은 곳은 자동으로 찾아 Claude가 다시 고칩니다.
+- 파일 접근은 출력 폴더, 이번 대화에서 만든 파일, 사용자가 연 파일로 제한됩니다. 엑셀 MCP 서버도 그 폴더만 허용합니다.
+- 기본 모델 `claude-opus-5-5`(`--model`/`AGENT_MODEL`), 추론 강도 `medium`(`--effort`/`AGENT_EFFORT`). 정책상 거절된 요청은 서버 측 대체 모델(`fallbacks: "default"`)로 자동 재시도합니다.
+- 엑셀 MCP는 기본 `auto`(설치돼 있으면 사용). 끄기: `--no-excel-mcp` 또는 `AGENT_EXCEL_MCP=off`. 실행 명령 변경: `EXCEL_MCP_COMMAND="uvx excel-mcp-server"`.
+- 팩 글꼴(Pretendard 등)은 PC에 설치돼 있어야 디자인 그대로 보입니다(각 팩 `meta.yaml`에 출처). 
+- 코드: `src/agent/ai/` — `doc_agent.py`(에이전트), `packs.py`·`pptx_ops.py`(디자인 팩·PPT 편집), `docx_ops.py`·`edit_tools.py`(편집), `excel_mcp.py`(MCP 연결), `renderers.py`·`specs.py`(생성), `offline.py`, `gallery.py`
+- 서드파티: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (둘 다 MIT)
 
 ## 주요 기능
 
 | 영역 | 기능 |
 |---|---|
-| AI 문서 생성 | 자연어 요청 → PowerPoint·Excel·Word 자동 작성 (`make`, `chat`) |
+| AI 문서 생성·편집 | 자연어 요청 → PowerPoint(디자인 팩 60종)·Excel(피벗·대시보드, MCP)·Word 생성과 편집 (`make`, `edit`, `chat`, `designs`) |
 | 문서 | Excel 읽기·쓰기·표 생성, PowerPoint 슬라이드·표 생성, Word 보고서 생성 |
 | 회의록 | 회의 메모/녹취 텍스트를 결정사항·할 일·담당자·기한 구조로 정리하고 Word로 변환 |
 | Gmail | Gmail API 검색·읽기·초안 작성·발송 |
@@ -117,6 +147,7 @@ work-agent connectors
 | Gmail | Google API (OAuth) | `GOOGLE_CREDENTIALS_PATH`, `GOOGLE_TOKEN_PATH` | 구현됨, 자격증명 필요 |
 | 네이버메일 | IMAP/SMTP + 앱 비밀번호 | `NAVER_EMAIL`, `NAVER_APP_PASSWORD` | 구현됨, 자격증명 필요 |
 | Claude (문서 생성) | Anthropic API | `ant auth login` 또는 `ANTHROPIC_API_KEY` | 구현됨 (`--offline`은 키 불필요) |
+| 엑셀 MCP | excel-mcp-server (stdio) | `pip install excel-mcp-server` | 구현됨, 기본 자동 사용 |
 | Excel | openpyxl | 없음 | 바로 사용 가능 |
 | PowerPoint | python-pptx | 없음 | 바로 사용 가능 |
 | Word | python-docx | 없음 | 바로 사용 가능 |
