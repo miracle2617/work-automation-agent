@@ -49,6 +49,38 @@ PYTHONPATH=src python -m agent designs --gallery  # 미리보기 이미지 갤�
 PYTHONPATH=src python -m agent make "신제품 런칭" --offline -f pptx --design ppt-glassmorphism
 ```
 
+### 🌐 웹사이트로 쓰기
+
+명령어 없이 브라우저에서 쓰는 화면도 들어 있습니다.
+
+```bash
+PYTHONPATH=src python -m agent web          # http://127.0.0.1:8000 을 브라우저로 여세요
+```
+
+| 화면 기능 | 내용 |
+|---|---|
+| 채팅으로 만들기·고치기 | 요청을 적으면 진행 상황(디자인 팩 읽는 중 → 파워포인트 작성 → 저장…)이 실시간으로 보이고, 끝나면 파일 카드에서 **보기·받기**. "3번 슬라이드 제목 바꿔줘"처럼 이어서 수정 |
+| 형식·디자인 선택 | PPT/엑셀/워드 칩, 디자인 팩 60종 갤러리(미리보기 이미지·검색·분류) |
+| 파일 올리기 | 버튼 또는 끌어다 놓기. pptx·xlsx·docx는 **편집 대상**, csv·pdf·txt·md·json은 **참고 자료**. 수정 전 원본은 자동 백업 |
+| 미리보기 | 서버에 LibreOffice가 있으면 만든 문서를 페이지 이미지로 바로 확인 |
+| 예시 모드 | API 키가 없어도 템플릿과 예시 내용으로 동작(화면에서 켜고 끄기) |
+| 대화 보관 | 사용자마다 따로 작업 폴더와 대화가 유지되고 새로고침해도 이어짐. "새 대화"로 정리 |
+
+**인터넷에 공개하기** (다른 사람이 쓰게 하려면 반드시 비밀번호를 거세요)
+
+```bash
+# 1) Docker (미리보기용 LibreOffice·한글 글꼴 포함)
+docker build -t doc-agent .
+docker run -d -p 8000:8000 \
+  -e ANTHROPIC_API_KEY=sk-ant-... -e AGENT_WEB_TOKEN=접속비밀번호 \
+  -v doc-agent-data:/data doc-agent
+
+# 2) 직접 실행
+AGENT_WEB_TOKEN=접속비밀번호 PYTHONPATH=src python -m agent web --host 0.0.0.0 --port 8000
+```
+
+Render·Railway·Fly.io·Cloud Run처럼 Dockerfile로 배포하는 서비스에 그대로 올릴 수 있습니다. 서비스가 넘겨주는 `PORT` 환경 변수를 자동으로 씁니다. HTTPS는 그 서비스나 앞단의 Nginx·Caddy에서 처리하세요. 주요 설정은 `.env.example`의 "웹 화면" 항목(`AGENT_WEB_TOKEN`, `AGENT_WEB_MODE`, `AGENT_WEB_MAX_JOBS`, `AGENT_WEB_MAX_UPLOAD_MB`, `AGENT_WEB_SESSION_TTL`)에 있습니다. 대화 내용은 서버 메모리에 있어 서버를 다시 시작하면 사라지지만, 파일은 `AGENT_OUTPUT_DIR/web/` 아래에 남습니다.
+
 ### 기능
 
 | 영역 | 내용 |

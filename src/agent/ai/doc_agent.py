@@ -133,6 +133,26 @@ excel_* 도구로 엑셀의 거의 모든 기능을 쓸 수 있습니다: 피벗
 작업을 마치면 만든/수정한 파일과 구성(몇 장·몇 시트·주요 섹션, 사용한 디자인 팩)을 3~7줄로 요약하고, 가정한 내용이 있으면 함께 적습니다."""
 
 
+TOOL_LABELS = {
+    "create_presentation": "파워포인트(기본 테마) 작성",
+    "create_presentation_from_design": "디자인 팩으로 파워포인트 작성",
+    "create_spreadsheet": "엑셀 작성",
+    "create_word_document": "워드 작성",
+    "list_design_packs": "디자인 팩 검색",
+    "describe_design_pack": "디자인 팩 템플릿 읽는 중",
+    "inspect_file": "파일 구조 확인",
+    "edit_presentation": "파워포인트 수정",
+    "edit_word_document": "워드 수정",
+}
+
+
+def tool_label(tool: str) -> str:
+    """Korean progress label for a tool name (excel_* tools come from excel-mcp-server)."""
+    if tool in TOOL_LABELS:
+        return TOOL_LABELS[tool]
+    return f"엑셀: {tool[6:]}" if tool.startswith("excel_") else tool
+
+
 @dataclass
 class GeneratedFile:
     path: Path
@@ -195,21 +215,35 @@ class DocumentAgent:
         self._opened: set[Path] = set()
         self._backed_up: set[Path] = set()
 
-        unknown = [f for f in formats or [] if f not in FORMAT_TO_TOOL]
-        if unknown:
-            raise ValueError(f"지원하지 않는 형식: {unknown}. 사용 가능: pptx, xlsx, docx")
-        self.formats = list(formats) if formats else ["pptx", "xlsx", "docx"]
-
         mode = (excel_mcp or self.settings.get("AGENT_EXCEL_MCP", "auto") or "auto").lower()
         if mode not in ("auto", "on", "off"):
             raise ValueError("excel_mcp는 auto, on, off 중 하나여야 합니다.")
-        self.excel_mode = mode if "xlsx" in self.formats else "off"
+        self._excel_requested = mode
         self._excel: Any = None
         self._excel_dirs: list[Path] = []
-        self.excel_status = "꺼짐" if self.excel_mode == "off" else "대기"
+        self.excel_status = ""
+        self.set_formats(formats)
 
         for path in edit_files or []:
             self.open_file(path)
+
+    def set_formats(self, formats: Optional[list[str]]) -> None:
+        """Restrict (or widen) the document types for the next requests; None means all three."""
+        unknown = [f for f in formats or [] if f not in FORMAT_TO_TOOL]
+        if unknown:
+            raise ValueError(f"지원하지 않는 형식: {unknown}. 사용 가능: pptx, xlsx, docx")
+        self.formats = list(dict.fromkeys(formats)) if formats else ["pptx", "xlsx", "docx"]
+        if "xlsx" not in self.formats:
+            self.excel_mode = "off"
+            if self._excel is not None:
+                self._excel.close()
+                self._excel = None
+            self.excel_status = "꺼짐"
+        elif self._excel is None:
+            unavailable = str(getattr(self, "excel_status", "")).startswith("사용 불가")
+            self.excel_mode = "off" if unavailable else self._excel_requested
+            if not unavailable:
+                self.excel_status = "꺼짐" if self.excel_mode == "off" else "대기"
 
     # ------------------------------------------------------------ files
     def open_file(self, path: Path) -> Path:

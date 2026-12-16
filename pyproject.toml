@@ -22,6 +22,9 @@ dependencies = [
     "pydantic>=2.7",
     "mcp>=2.2",
     "excel-mcp-server>=2.5",
+    "starlette>=0.40",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
 ]
 
 [project.scripts]
@@ -29,6 +32,9 @@ work-agent = "agent.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"agent.web" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

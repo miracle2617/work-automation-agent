@@ -11,6 +11,7 @@ Usage:
     python -m agent edit 보고서.docx "2장 끝에 요약 표 추가해줘"
     python -m agent designs 다크
     python -m agent chat
+    python -m agent web                      # 브라우저에서 사용 (http://127.0.0.1:8000)
 """
 
 from __future__ import annotations
@@ -75,24 +76,11 @@ def _cmd_workflow_run(name: str, demo: bool, settings: Settings) -> int:
     return 0 if result.ok else 1
 
 
-_TOOL_LABELS = {
-    "create_presentation": "파워포인트(기본 테마) 작성",
-    "create_presentation_from_design": "디자인 팩으로 파워포인트 작성",
-    "create_spreadsheet": "엑셀 작성",
-    "create_word_document": "워드 작성",
-    "list_design_packs": "디자인 팩 검색",
-    "describe_design_pack": "디자인 팩 템플릿 읽는 중",
-    "inspect_file": "파일 구조 확인",
-    "edit_presentation": "파워포인트 수정",
-    "edit_word_document": "워드 수정",
-}
-
-
 def _print_event(kind: str, data: dict) -> None:
     if kind == "tool_start":
-        tool = data["tool"]
-        label = _TOOL_LABELS.get(tool) or (f"엑셀: {tool[6:]}" if tool.startswith("excel_") else tool)
-        print(f"  … {label}", flush=True)
+        from agent.ai.doc_agent import tool_label
+
+        print(f"  … {tool_label(data['tool'])}", flush=True)
     elif kind == "file":
         print(f"  ✓ 저장: {data['path']}", flush=True)
     elif kind == "backup":
@@ -254,6 +242,22 @@ def _cmd_designs(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _cmd_web(args: argparse.Namespace, settings: Settings) -> int:
+    try:
+        from agent.web.app import serve
+    except ImportError as exc:
+        print(f"웹 서버 패키지가 없습니다({exc.name}). pip install -r requirements.txt 를 실행하세요.", file=sys.stderr)
+        return 2
+    host = args.host or settings.get("AGENT_WEB_HOST", "127.0.0.1") or "127.0.0.1"
+    port = args.port or int(settings.get("AGENT_WEB_PORT") or settings.get("PORT") or 8000)
+    if host not in ("127.0.0.1", "localhost", "::1") and not settings.get("AGENT_WEB_TOKEN"):
+        print("경고: 외부에 공개하는데 AGENT_WEB_TOKEN(접속 비밀번호)이 없습니다. 누구나 API 비용을 쓸 수 있습니다.",
+              file=sys.stderr)
+    print(f"문서 자동화 에이전트 웹: http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}")
+    serve(settings, host, port)
+    return 0
+
+
 def _add_doc_options(sub: argparse.ArgumentParser) -> None:
     sub.add_argument(
         "--format", "-f", action="append", choices=("pptx", "xlsx", "docx"),
@@ -303,6 +307,10 @@ def main(argv: list[str] | None = None) -> int:
     designs_parser.add_argument("query", nargs="*", help="검색어(예: 다크, 컨설팅, IR)")
     designs_parser.add_argument("--gallery", action="store_true", help="미리보기 이미지 갤러리 HTML 생성")
 
+    web_parser = subparsers.add_parser("web", help="브라우저에서 쓰는 웹 화면 실행")
+    web_parser.add_argument("--host", help="바인딩 주소 (기본 127.0.0.1, 외부 공개는 0.0.0.0)")
+    web_parser.add_argument("--port", type=int, help="포트 (기본 8000)")
+
     args = parser.parse_args(argv)
     settings = Settings()
     setup_logging(settings.log_level)
@@ -322,6 +330,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_chat(args, settings)
     if args.command == "designs":
         return _cmd_designs(args, settings)
+    if args.command == "web":
+        return _cmd_web(args, settings)
 
     parser.print_help()
     return 0
