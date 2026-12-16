@@ -6,3 +6,5 @@ python-dotenv>=1.0
 google-api-python-client>=2.140
 google-auth>=2.35
 google-auth-oauthlib>=1.2
+anthropic>=2.21
+pydantic>=2.7
