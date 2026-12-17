@@ -122,7 +122,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<meta name="claude:search" content="철골 구조 3D 모델 뷰어 — 부재, 접합부, 볼트, 설계 검토 결과">
+<meta name="claude:search" content="철골 구조물의 상세 3D 모델을 돌려 보며 살펴보는 뷰어입니다. 기둥·보·가새·접합 플레이트·볼트를 레이어별로 켜고 끄고, 부재를 눌러 마크와 규격·접합 상세를 확인하며, 높이 단면으로 잘라 내부를 볼 수 있습니다. 어두운 바탕의 BIM·Tekla 스타일 3D 화면과 부재 검토표를 함께 보여 줍니다.">
 <style>
 :root{--night:#141517;--panel:#1c1d21;--line:#2c2e33;--alu:#e9eaec;--mute:#9a9ea6;--accent:#ff4f00;--ok:#36c27c;--warn:#ffb020;--bad:#ff4d4d}
 *{box-sizing:border-box}
