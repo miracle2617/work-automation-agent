@@ -93,7 +93,23 @@ docker run -d -p 8000:8000 \
 AGENT_WEB_TOKEN=접속비밀번호 PYTHONPATH=src python -m agent web --host 0.0.0.0 --port 8000
 ```
 
-Render·Railway·Fly.io·Cloud Run처럼 Dockerfile로 배포하는 서비스에 그대로 올릴 수 있습니다. 서비스가 넘겨주는 `PORT` 환경 변수를 자동으로 씁니다. HTTPS는 그 서비스나 앞단의 Nginx·Caddy에서 처리하세요. 주요 설정은 `.env.example`의 "웹 화면" 항목(`AGENT_WEB_TOKEN`, `AGENT_WEB_MODE`, `AGENT_WEB_MAX_JOBS`, `AGENT_WEB_MAX_UPLOAD_MB`, `AGENT_WEB_SESSION_TTL`)에 있습니다. 대화 내용은 서버 메모리에 있어 서버를 다시 시작하면 사라지지만, 파일은 `AGENT_OUTPUT_DIR/web/` 아래에 남습니다.
+**웹사이트 주소 받기 — Render에 배포 (무료로 시작)**
+
+저장소에 들어 있는 `render.yaml`로 몇 번의 클릭만에 `https://doc-agent-xxxx.onrender.com` 같은 주소를 받을 수 있습니다.
+
+1. https://render.com 에 GitHub 계정으로 가입하고, Render가 이 저장소에 접근하도록 허용합니다.
+2. 대시보드에서 **New → Blueprint**를 누르고 `work-automation-agent` 저장소를 고릅니다. 이 작업 브랜치를 아직 main에 합치지 않았다면 브랜치도 고르세요.
+3. `ANTHROPIC_API_KEY`(Claude API 키)와 `AGENT_WEB_TOKEN`(접속 비밀번호)을 입력하고 **Apply**를 누릅니다.
+4. 처음 빌드는 10분 안팎 걸립니다. 끝나면 서비스 화면 위쪽에 주소가 나옵니다. 그 주소를 열고 비밀번호를 넣으면 됩니다.
+
+무료 플랜의 제약은 다음과 같습니다.
+- 15분 동안 아무도 쓰지 않으면 잠들고, 다시 열 때 1분쯤 걸립니다.
+- 재배포하거나 다시 시작하면 서버에 있던 파일이 지워집니다. 만든 파일은 그때그때 내려받으세요.
+- 메모리가 512MB라 한 번에 한 작업씩 처리합니다.
+
+여러 명이 함께 쓰려면 Render에서 플랜을 Standard(2GB) 이상으로 올리고 Disk를 붙여 `/data`에 연결하세요. 그러면 동시 작업과 파일 보관이 가능합니다.
+
+Railway·Fly.io·Cloud Run처럼 Dockerfile로 배포하는 다른 서비스에도 그대로 올릴 수 있습니다. 서비스가 넘겨주는 `PORT` 환경 변수를 자동으로 씁니다. HTTPS는 그 서비스나 앞단의 Nginx·Caddy에서 처리하세요. 주요 설정은 `.env.example`의 "웹 화면" 항목(`AGENT_WEB_TOKEN`, `AGENT_WEB_MODE`, `AGENT_WEB_MAX_JOBS`, `AGENT_WEB_MAX_UPLOAD_MB`, `AGENT_WEB_SESSION_TTL`)에 있습니다. 대화 내용은 서버 메모리에 있어 서버를 다시 시작하면 사라지지만, 파일은 `AGENT_OUTPUT_DIR/web/` 아래에 남습니다.
 
 ### 기능
 
