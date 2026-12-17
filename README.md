@@ -4,6 +4,12 @@ Relay처럼 앱·웹사이트·API를 연결해 반복 업무를 자동화하는
 
 엑셀·파워포인트·워드 문서, 회의록, Gmail, 네이버메일, 임의 REST API, Zapier 웹훅을 하나의 커넥터 인터페이스로 다룹니다. 새 앱은 커넥터 클래스 하나를 추가하는 방식으로 확장합니다.
 
+**Tekla 철골 3D 자동 설계 에이전트**도 포함되어 있습니다. 자연어 요구사항을 넣으면 구조설계 후 부재·플레이트·볼트·용접까지 상세화된 철골 3D 모델을 만들고, Tekla Structures 매크로(C#)·IFC4·3D 뷰어·물량 Excel·설계보고서로 내보냅니다. → [docs/tekla.md](docs/tekla.md)
+
+```bash
+PYTHONPATH=src python -m agent tekla "3층 철골 사무실, X방향 8m 4경간, Y방향 7m 3경간, 1층 층고 4.5m, 기준층 4m, 역V형 가새"
+```
+
 ## 주요 기능
 
 | 영역 | 기능 |
@@ -14,8 +20,9 @@ Relay처럼 앱·웹사이트·API를 연결해 반복 업무를 자동화하는
 | 네이버메일 | IMAP/SMTP 기반 읽기·검색·발송 (앱 비밀번호 사용) |
 | 범용 API | 인증 헤더·재시도·타임아웃을 갖춘 REST API 커넥터 |
 | Zapier | 전용 연동이 없는 앱을 웹훅으로 연결 |
+| Tekla 철골 설계 | 자연어 → 구조설계 → 상세 3D 모델(접합부·볼트·용접) → Tekla 매크로·IFC4·3D 뷰어·물량·보고서 |
 | 워크플로 | 단계 정의·순차 실행·결과 기록을 지원하는 실행기 |
-| CLI | 커넥터 목록 조회, 워크플로 실행 |
+| CLI | 커넥터 목록 조회, 워크플로 실행, Tekla 모델 생성 |
 
 ## 아키텍처
 
@@ -29,11 +36,13 @@ flowchart TD
     Registry --> Meeting[Meeting Connector]
     Registry --> WebAPI[Generic REST API Connector]
     Registry --> Zapier[Zapier Webhook Bridge]
+    Registry --> Tekla[Tekla Steel Design Connector]
     Gmail --> GoogleAPI[Google API]
     Naver --> IMAP[네이버 IMAP/SMTP]
     Docs --> Office[Excel / PowerPoint / Word 파일]
     WebAPI --> AnyAPI[임의의 REST API]
     Zapier --> Apps[Zapier에 연결된 수천 개 앱]
+    Tekla --> TS[Tekla 매크로 / IFC4 / 3D 뷰어 / BOM]
     Config[.env / 시크릿 매니저] -. 자격증명 주입 .-> Registry
 ```
 
@@ -51,6 +60,7 @@ PYTHONPATH=src python -m agent connectors
 PYTHONPATH=src python -m agent workflow list
 PYTHONPATH=src python -m agent workflow run meeting_to_doc --demo
 PYTHONPATH=src python -m agent workflow run excel_to_ppt --demo
+PYTHONPATH=src python -m agent tekla "폭 24m 길이 60m 철골 창고, 처마높이 9m, 지붕경사 1/10, 프레임 간격 7.5m"
 ```
 
 패키지로 설치하면 `work-agent` 명령도 사용할 수 있습니다.
@@ -72,6 +82,7 @@ work-agent connectors
 | 회의록 | 텍스트 구조화 + Word 변환 | 없음 | 바로 사용 가능 |
 | 범용 REST API | requests | `WEB_API_BASE_URL`, `WEB_API_TOKEN` | 구현됨 |
 | Zapier | 웹훅 POST | `ZAPIER_WEBHOOK_URL` | 구현됨, 웹훅 URL 필요 |
+| Tekla 철골 설계 | 로컬 생성 (+ 선택: Claude 해석) | 없음 (`--llm` 사용 시 `ant auth login` 또는 `ANTHROPIC_API_KEY`) | 바로 사용 가능 |
 
 자격증명이 없으면 커넥터는 조용히 실패하지 않고, 어떤 환경변수를 어디에 넣어야 하는지 안내하는 `ConfigurationError`를 발생시킵니다.
 
@@ -80,6 +91,7 @@ work-agent connectors
 - `workflows/morning_briefing.py` — Gmail/네이버메일 최근 메일을 모아 아침 브리핑 텍스트 생성
 - `workflows/meeting_to_doc.py` — 회의 메모를 회의록 Word 문서로 만들고 선택적으로 메일 발송
 - `workflows/excel_to_ppt.py` — 엑셀 표 데이터를 파워포인트 보고서로 변환
+- `workflows/tekla_design.py` — 자연어 요구사항을 Tekla 철골 상세 3D 모델과 설계 산출물로 변환
 
 ## 보안 원칙
 

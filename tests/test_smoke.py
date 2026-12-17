@@ -28,6 +28,7 @@ def test_registry_has_all_connectors(settings: Settings) -> None:
         "gmail",
         "meeting",
         "naver_mail",
+        "tekla",
         "web_api",
         "zapier",
     ]

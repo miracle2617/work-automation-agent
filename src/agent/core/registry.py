@@ -33,6 +33,7 @@ def builtin_registry(settings: Settings | None = None) -> ConnectorRegistry:
     from agent.connectors.gmail import GmailConnector
     from agent.connectors.meeting import MeetingConnector
     from agent.connectors.naver_mail import NaverMailConnector
+    from agent.connectors.tekla import TeklaConnector
     from agent.connectors.web_api import WebApiConnector
     from agent.connectors.zapier import ZapierConnector
 
@@ -45,6 +46,7 @@ def builtin_registry(settings: Settings | None = None) -> ConnectorRegistry:
         MeetingConnector,
         WebApiConnector,
         ZapierConnector,
+        TeklaConnector,
     ):
         registry.register(connector_cls(settings))
     return registry
