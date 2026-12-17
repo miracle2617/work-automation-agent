@@ -53,9 +53,23 @@ PYTHONPATH=src python -m agent make "신제품 런칭" --offline -f pptx --desig
 
 명령어 없이 브라우저에서 쓰는 화면도 들어 있습니다.
 
+**가장 쉬운 방법: 실행 파일 더블클릭** (Python 3.11 이상만 설치돼 있으면 됩니다)
+
+| PC | 실행 |
+|---|---|
+| Windows | 폴더에서 `run_web.bat` 더블클릭 |
+| Mac / Linux | 터미널에서 `./run_web.sh` |
+
+처음 실행할 때는 `.venv` 가상환경을 만들고 필요한 패키지를 설치합니다. 몇 분 걸릴 수 있습니다. 설치가 끝나면 서버가 뜨고 브라우저가 자동으로 열립니다. 실제 내용을 쓰게 하려면 함께 만들어진 `.env` 파일의 `ANTHROPIC_API_KEY=` 뒤에 키를 넣고 다시 실행하세요. 키가 없으면 예시 모드로 동작합니다. 끝낼 때는 실행 창을 닫거나 Ctrl+C를 누르세요.
+
+직접 명령으로 실행하려면:
+
 ```bash
-PYTHONPATH=src python -m agent web          # http://127.0.0.1:8000 을 브라우저로 여세요
+PYTHONPATH=src python -m agent web --open                    # Mac / Linux
+$env:PYTHONPATH="src"; python -m agent web --open            # Windows PowerShell
 ```
+
+8000 포트를 이미 쓰고 있으면 8001, 8002… 중 빈 포트로 자동으로 뜹니다. 실제 주소는 실행 창에 표시됩니다.
 
 | 화면 기능 | 내용 |
 |---|---|

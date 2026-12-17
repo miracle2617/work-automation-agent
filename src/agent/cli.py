@@ -249,13 +249,43 @@ def _cmd_web(args: argparse.Namespace, settings: Settings) -> int:
         print(f"웹 서버 패키지가 없습니다({exc.name}). pip install -r requirements.txt 를 실행하세요.", file=sys.stderr)
         return 2
     host = args.host or settings.get("AGENT_WEB_HOST", "127.0.0.1") or "127.0.0.1"
-    port = args.port or int(settings.get("AGENT_WEB_PORT") or settings.get("PORT") or 8000)
+    fixed_port = args.port or settings.get("AGENT_WEB_PORT") or settings.get("PORT")
+    port = int(fixed_port or 8000)
+    if not fixed_port:  # default port taken (another program, or a second copy): use the next free one
+        port = _free_port(host, port)
     if host not in ("127.0.0.1", "localhost", "::1") and not settings.get("AGENT_WEB_TOKEN"):
         print("경고: 외부에 공개하는데 AGENT_WEB_TOKEN(접속 비밀번호)이 없습니다. 누구나 API 비용을 쓸 수 있습니다.",
               file=sys.stderr)
-    print(f"문서 자동화 에이전트 웹: http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}")
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"
+    print(f"문서 자동화 에이전트 웹: {url}")
+    print("브라우저에서 위 주소를 여세요. 끝내려면 이 창에서 Ctrl+C를 누르세요.")
+    if args.open:
+        import threading
+        import webbrowser
+
+        threading.Timer(1.5, webbrowser.open, args=(url,)).start()
     serve(settings, host, port)
     return 0
+
+
+def _free_port(host: str, start: int) -> int:
+    """First port from ``start`` that nothing answers on and that can be bound."""
+    import socket
+
+    probe_host = "127.0.0.1" if host in ("0.0.0.0", "", "localhost") else "::1" if host == "::" else host
+    family = socket.AF_INET6 if ":" in probe_host else socket.AF_INET
+    for port in range(start, start + 20):
+        with socket.socket(family) as client:
+            client.settimeout(0.3)
+            if client.connect_ex((probe_host, port)) == 0:
+                continue  # something is already serving here
+        with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+            try:
+                probe.bind((host, port))
+            except OSError:
+                continue
+        return port
+    return start
 
 
 def _add_doc_options(sub: argparse.ArgumentParser) -> None:
@@ -309,7 +339,8 @@ def main(argv: list[str] | None = None) -> int:
 
     web_parser = subparsers.add_parser("web", help="브라우저에서 쓰는 웹 화면 실행")
     web_parser.add_argument("--host", help="바인딩 주소 (기본 127.0.0.1, 외부 공개는 0.0.0.0)")
-    web_parser.add_argument("--port", type=int, help="포트 (기본 8000)")
+    web_parser.add_argument("--port", type=int, help="포트 (기본 8000, 사용 중이면 다음 빈 포트)")
+    web_parser.add_argument("--open", action="store_true", help="실행 후 브라우저를 자동으로 열기")
 
     args = parser.parse_args(argv)
     settings = Settings()
