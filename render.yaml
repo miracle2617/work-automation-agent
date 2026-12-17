@@ -1,0 +1,21 @@
+# Render 배포 설정 (Blueprint) — https://render.com
+# Render 대시보드: New → Blueprint → 이 저장소 선택. 아래 sync: false 값(API 키, 접속 비밀번호)을 입력하면
+# https://doc-agent-xxxx.onrender.com 같은 주소가 발급됩니다.
+services:
+  - type: web
+    name: doc-agent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore        # 한국에서 가장 가까운 지역
+    plan: free               # 무료: 15분 쉬면 잠들고 다시 열 때 1분쯤 걸림, 재시작하면 파일 삭제
+    healthCheckPath: /api/config
+    autoDeploy: true
+    envVars:
+      - key: ANTHROPIC_API_KEY   # Claude API 키 (비우면 예시 모드)
+        sync: false
+      - key: AGENT_WEB_TOKEN     # 접속 비밀번호 — 꼭 넣으세요
+        sync: false
+      - key: AGENT_WEB_MAX_JOBS  # 무료 플랜 메모리(512MB)에 맞춰 한 번에 하나씩
+        value: "1"
+      - key: FORWARDED_ALLOW_IPS # Render 프록시 뒤에서 https 주소를 올바르게 인식
+        value: "*"

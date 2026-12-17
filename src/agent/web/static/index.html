@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문서 자동화 에이전트</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v1.6H8V12Zm0 3.4h8V17H8v-1.6Zm0-6.8h4v1.6H8V8.6Z"/></svg>
+    </span>
+    <h1>문서 자동화 에이전트</h1>
+    <span id="modeBadge" class="badge">확인 중</span>
+  </div>
+  <div class="top-actions">
+    <button id="toggleSide" class="ghost only-mobile" type="button" aria-controls="side">메뉴</button>
+    <button id="newChat" class="ghost" type="button">새 대화</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="side" class="side">
+    <section>
+      <h2>만들 문서</h2>
+      <div class="chips" id="formatChips" role="group" aria-label="문서 형식">
+        <button type="button" class="chip" data-format="pptx" aria-pressed="false"><i class="dot pptx"></i>PPT</button>
+        <button type="button" class="chip" data-format="xlsx" aria-pressed="false"><i class="dot xlsx"></i>엑셀</button>
+        <button type="button" class="chip" data-format="docx" aria-pressed="false"><i class="dot docx"></i>워드</button>
+      </div>
+      <p class="hint" id="formatHint">선택하지 않으면 요청을 보고 자동으로 정합니다.</p>
+    </section>
+
+    <section>
+      <h2>PPT 디자인</h2>
+      <div id="designCard" class="design-card empty">
+        <div class="thumb"></div>
+        <div class="meta"><b>자동 선택</b><span>요청에 맞는 팩을 고르거나 기본 테마를 씁니다.</span></div>
+      </div>
+      <div class="row">
+        <button id="openGallery" type="button" class="secondary">디자인 60종 보기</button>
+        <button id="clearDesign" type="button" class="ghost" hidden>해제</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>모드</h2>
+      <label class="switch">
+        <input type="checkbox" id="offlineToggle">
+        <span class="track"></span>
+        <span>예시 모드 <small>(API 없이 템플릿으로 생성)</small></span>
+      </label>
+      <p class="hint" id="modeHint"></p>
+    </section>
+
+    <section class="files">
+      <div class="section-head">
+        <h2>파일</h2>
+        <button id="uploadBtn" type="button" class="ghost small">올리기</button>
+      </div>
+      <ul id="fileList" class="file-list"><li class="empty">아직 파일이 없습니다.</li></ul>
+    </section>
+  </aside>
+
+  <main class="chat">
+    <div id="messages" class="messages" aria-live="polite">
+      <div id="welcome" class="welcome">
+        <h2>무엇을 만들까요?</h2>
+        <p>원하는 문서를 문장으로 적으면 PPT·엑셀·워드 파일을 만들어 드립니다.<br>
+          만든 뒤에는 "3번 슬라이드 제목 바꿔줘"처럼 이어서 고칠 수 있고, 가지고 있는 파일을 올려 편집할 수도 있습니다.</p>
+        <div class="examples" id="examples">
+          <button type="button" data-format="pptx">2025년 4분기 영업 실적 보고 PPT 10장. 지역별 매출 차트와 다음 분기 전략 포함</button>
+          <button type="button" data-format="xlsx">월별·지역별·제품별 매출 데이터 120행 만들고, 지역별 피벗 테이블·피벗 차트와 KPI 대시보드 시트 추가</button>
+          <button type="button" data-format="docx">신규 입사자 온보딩 안내 문서. 첫 주 일정표와 준비물 체크리스트 표 포함</button>
+          <button type="button" data-format="pptx" data-design="dark">AI 도입 전략 제안서 PPT, 고급스러운 다크 톤 디자인으로</button>
+        </div>
+      </div>
+    </div>
+
+    <form id="composer" class="composer">
+      <div id="pending" class="pending" hidden></div>
+      <div class="composer-box">
+        <button id="attachBtn" type="button" class="icon" title="파일 첨부 (편집할 문서 또는 참고 자료)" aria-label="파일 첨부">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v10.5a1.5 1.5 0 0 1-3 0V6.5H9v9a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v11.5a6 6 0 0 0 12 0v-10h-1.5Z"/></svg>
+        </button>
+        <textarea id="prompt" rows="1" placeholder="예: 3분기 마케팅 성과 보고 PPT 만들어줘  (Enter 전송 · Shift+Enter 줄바꿈)" aria-label="요청"></textarea>
+        <button id="sendBtn" type="submit" class="primary">보내기</button>
+      </div>
+      <input id="fileInput" type="file" multiple hidden accept=".pptx,.xlsx,.xlsm,.docx,.csv,.txt,.md,.json,.pdf">
+    </form>
+  </main>
+</div>
+
+<div id="dropzone" class="dropzone" hidden><div>여기에 파일을 놓으세요<br><small>pptx·xlsx·docx는 편집, csv·pdf·txt는 참고 자료로 씁니다</small></div></div>
+
+<dialog id="gallery" class="gallery">
+  <div class="dialog-head">
+    <h2>PPT 디자인 팩 <span id="packCount"></span></h2>
+    <input id="packSearch" type="search" placeholder="검색: 다크, 컨설팅, IR, 파스텔…" aria-label="디자인 검색">
+    <button type="button" class="ghost" data-close>닫기</button>
+  </div>
+  <div id="categoryChips" class="chips wrap"></div>
+  <div id="packGrid" class="pack-grid"></div>
+  <p class="credit">디자인 출처: epoko77-ai/design-diversity (MIT)</p>
+</dialog>
+
+<dialog id="previewer" class="previewer">
+  <div class="dialog-head">
+    <h2 id="previewTitle">미리보기</h2>
+    <a id="previewDownload" class="secondary button" href="#">내려받기</a>
+    <button type="button" class="ghost" data-close>닫기</button>
+  </div>
+  <div class="preview-body">
+    <div id="previewStatus" class="preview-status">미리보기를 만드는 중…</div>
+    <div id="previewPages" class="preview-pages" hidden></div>
+    <iframe id="previewFrame" title="문서 미리보기" hidden></iframe>
+  </div>
+</dialog>
+
+<dialog id="login" class="login">
+  <form id="loginForm" method="dialog">
+    <h2>접속 비밀번호</h2>
+    <p>이 서버는 비밀번호를 아는 사람만 쓸 수 있습니다.</p>
+    <input id="loginToken" type="password" autocomplete="current-password" required aria-label="비밀번호">
+    <p id="loginError" class="error" hidden></p>
+    <button type="submit" class="primary">들어가기</button>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
