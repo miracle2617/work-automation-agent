@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>서울 3D 시티</title>
+<meta name="claude:search" content="한강과 북한산, 남산, 25개 구를 한 화면에서 둘러보는 서울 시내 3D 모델입니다. 지하철 1~9호선과 KTX, 버스와 자동차, 한강 유람선, 비행기와 헬기, 걷고 달리는 사람들이 시간대에 맞춰 움직입니다. 해와 달이 실제 서울 위치대로 뜨고 지며 낮과 밤, 계절과 날씨가 바뀝니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+  --panel: light-dark(rgba(250, 250, 248, 0.92), rgba(16, 21, 27, 0.86));
+  --panel-solid: light-dark(#fafaf8, #10151b);
+  --ink: light-dark(#17202a, #edf1f4);
+  --muted: light-dark(#55616d, #a9b4bf);
+  --line: light-dark(rgba(23, 32, 42, 0.14), rgba(237, 241, 244, 0.16));
+  --btn: light-dark(rgba(23, 32, 42, 0.06), rgba(237, 241, 244, 0.08));
+  --btn-hover: light-dark(rgba(23, 32, 42, 0.12), rgba(237, 241, 244, 0.15));
+  --accent: light-dark(#c8382a, #ff6d5a);
+  --accent-ink: light-dark(#ffffff, #1a0d0a);
+  --focus: light-dark(#1f6feb, #79b8ff);
+  --radius: 12px;
+  --font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: light-dark(#dfe6ea, #0d1217);
+  color: var(--ink);
+  font: 15px/1.45 var(--font);
+  -webkit-font-smoothing: antialiased;
+  touch-action: none;
+}
+button { font: inherit; color: inherit; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl {
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  font-size: 13px; font-weight: 500; line-height: 1; padding: 5px 8px 6px; border-radius: 6px;
+  background: rgba(14, 18, 24, 0.72); color: #f4f6f8;
+  border-bottom: 2px solid var(--c, #ff6d5a);
+  will-change: transform;
+}
+.lbl.district { background: none; border: 0; font-size: 16px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.5); }
+.lbl.station { --c: #9aa5b1; font-size: 13px; padding: 3px 6px 4px; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+
+#top { position: fixed; left: max(16px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); padding: 14px 18px 14px; min-width: 250px; }
+#top h1 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+#clock { display: flex; align-items: baseline; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+#clock-time { font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+#clock-phase { font-size: 15px; font-weight: 700; color: var(--accent); }
+#clock-date, #clock-sun { font-size: 14px; color: var(--muted); }
+#clock-date { margin-top: 4px; }
+
+#menu {
+  position: fixed; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top));
+  height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; cursor: pointer;
+  font-weight: 700;
+}
+#menu svg { width: 18px; height: 18px; }
+body.open #menu { visibility: hidden; }
+
+#panel {
+  position: fixed; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); bottom: 96px; width: 316px;
+  display: flex; flex-direction: column; transform: translateX(calc(100% + 24px)); visibility: hidden;
+  transition: transform 0.28s ease, visibility 0s linear 0.28s;
+}
+body.open #panel { transform: none; visibility: visible; transition: transform 0.28s ease; }
+#panel header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 18px; }
+#panel header h2 { margin: 0; font-size: 17px; }
+#close { width: 44px; height: 44px; border: 0; background: none; border-radius: 10px; cursor: pointer; display: grid; place-items: center; }
+#close:hover { background: var(--btn-hover); }
+#close svg { width: 18px; height: 18px; }
+#panel .scroll { overflow-y: auto; padding: 0 18px 18px; overscroll-behavior: contain; }
+#panel section { padding: 12px 0 14px; border-top: 1px solid var(--line); }
+#panel section:first-child { border-top: 0; padding-top: 4px; }
+#panel h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.btns button, #ev button {
+  min-height: 44px; padding: 0 13px; border: 1px solid transparent; border-radius: 10px; background: var(--btn); cursor: pointer;
+  font-size: 14px; font-weight: 500;
+}
+.btns button:hover, #ev button:hover { background: var(--btn-hover); }
+.btns button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btns button.wide { flex-basis: 100%; }
+#ev { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+#ev button { padding: 6px 10px; line-height: 1.25; text-align: left; }
+#ev small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
+#stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; }
+#stats div { display: flex; flex-direction: column; }
+#stats b { font-size: 19px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+#stats span { font-size: 13px; color: var(--muted); line-height: 1.25; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+
+#bar {
+  position: fixed; left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; transition: right 0.28s ease;
+}
+body.open #bar { right: 348px; }
+#play { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); cursor: pointer; display: grid; place-items: center; }
+#play .i-play { display: none; }
+#play.paused .i-play { display: block; }
+#play.paused .i-pause { display: none; }
+#play svg { width: 18px; height: 18px; }
+#speeds { flex: none; flex-wrap: nowrap; gap: 4px; }
+#speeds button { min-height: 44px; padding: 0 9px; font-variant-numeric: tabular-nums; }
+#time { flex: 1; min-width: 80px; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+#time::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--track, #7fc4ef); }
+#time::-moz-range-track { height: 10px; border-radius: 5px; background: var(--track, #7fc4ef); }
+#time::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -6px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+#time::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+#now { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--btn); cursor: pointer; font-weight: 700; }
+#now:hover { background: var(--btn-hover); }
+
+#hint {
+  position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); padding: 10px 16px; font-size: 14px;
+  transition: opacity 0.6s; pointer-events: none; text-align: center; max-width: min(520px, calc(100vw - 32px));
+}
+#hint.gone { opacity: 0; }
+#toast {
+  position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 10px); padding: 10px 16px; font-size: 14px; font-weight: 500;
+  opacity: 0; transition: opacity 0.3s, transform 0.3s; pointer-events: none; max-width: calc(100vw - 32px); text-align: center;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+#load {
+  position: fixed; inset: 0; display: grid; place-items: center; background: light-dark(#e6ebee, #0e1318);
+  transition: opacity 0.8s ease; z-index: 10;
+}
+#load.done { opacity: 0; pointer-events: none; }
+#load .box { width: min(420px, calc(100vw - 48px)); }
+#load h1 { margin: 0 0 6px; font-size: 44px; line-height: 1.1; }
+#load p { margin: 0 0 22px; color: var(--muted); font-size: 15px; }
+#load .track { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#loadbar { height: 100%; width: 2%; background: var(--accent); transition: width 0.3s ease; }
+#loadmsg { margin-top: 12px; font-size: 14px; color: var(--muted); min-height: 1.5em; }
+#load.failed #loadmsg { color: var(--accent); font-weight: 500; }
+#load.failed .track { display: none; }
+
+@media (max-width: 999px) {
+  #panel {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: min(66vh, 560px);
+    border-radius: 16px 16px 0 0; border-bottom: 0; transform: translateY(105%);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  body.open #bar { right: max(16px, env(safe-area-inset-right)); }
+  body.open #bar, body.open #toast { visibility: hidden; }
+}
+@media (max-width: 699px) {
+  #top { padding: 10px 14px; min-width: 0; max-width: calc(100vw - 130px); }
+  #top h1 { font-size: 20px; }
+  #clock-time { font-size: 32px; }
+  #clock-sun { display: none; }
+  #bar { flex-wrap: wrap; gap: 6px 8px; }
+  #speeds { order: 3; flex: 1; justify-content: space-between; }
+  #speeds button { flex: 1; padding: 0 4px; }
+  #time { order: 2; flex-basis: calc(100% - 120px); }
+  #now { order: 4; }
+  #hint { top: auto; bottom: 150px; }
+  #toast { bottom: 150px; }
+  #stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="load" role="status" aria-live="polite">
+  <div class="box">
+    <h1>서울 3D 시티</h1>
+    <p>한강과 산, 도로와 지하철, 사람들이 사는 서울을 짓고 있습니다.</p>
+    <div class="track"><div id="loadbar"></div></div>
+    <div id="loadmsg">불러오는 중</div>
+  </div>
+</div>
+
+<canvas id="view" tabindex="0" aria-label="서울 시내 3D 지도. 드래그로 돌리고 휠이나 두 손가락으로 확대합니다."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="top" class="card">
+  <h1>서울 3D 시티</h1>
+  <div id="clock"><span id="clock-time">16:25</span><span id="clock-phase">낮</span></div>
+  <div id="clock-date"></div>
+  <div id="clock-sun"></div>
+</div>
+
+<button id="menu" class="card" type="button" aria-controls="panel" aria-expanded="false">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+  둘러보기
+</button>
+
+<aside id="panel" class="card" aria-label="둘러보기 설정">
+  <header>
+    <h2>서울 둘러보기</h2>
+    <button id="close" type="button" aria-label="닫기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  </header>
+  <div class="scroll">
+    <section>
+      <h3>지금 움직이는 것들</h3>
+      <div id="stats" aria-live="off"></div>
+    </section>
+    <section>
+      <h3>장소로 날아가기</h3>
+      <div id="places" class="btns"></div>
+    </section>
+    <section>
+      <h3>따라가기</h3>
+      <div id="follow" class="btns"></div>
+    </section>
+    <section>
+      <h3>행사</h3>
+      <div id="ev">
+        <button id="ev-fireworks" type="button">불꽃축제<small>여의도 한강</small></button>
+        <button id="ev-fountain" type="button">무지개분수<small>반포대교</small></button>
+      </div>
+    </section>
+    <section>
+      <h3>계절</h3>
+      <div id="seasons" class="btns"></div>
+    </section>
+    <section>
+      <h3>날씨</h3>
+      <div id="weather" class="btns"></div>
+    </section>
+    <section>
+      <h3>보기</h3>
+      <div id="layers" class="btns"></div>
+    </section>
+    <section>
+      <h3>화질</h3>
+      <div id="quality" class="btns"></div>
+    </section>
+    <section>
+      <p class="note">주요 지형·한강·도로·지하철역·랜드마크는 실제 위치를 따르고, 개별 건물과 골목은 용도지역에 맞춰 절차적으로 생성했습니다.</p>
+    </section>
+  </div>
+</aside>
+
+<div id="bar" class="card">
+  <button id="play" type="button" aria-label="일시정지">
+    <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zM11 4h3v12h-3z" fill="currentColor"/></svg>
+    <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4l10 6-10 6z" fill="currentColor"/></svg>
+  </button>
+  <div id="speeds" class="btns" role="group" aria-label="시간 속도"></div>
+  <input id="time" type="range" min="0" max="1439" step="1" value="985" aria-label="하루 중 시각">
+  <button id="now" type="button">지금</button>
+</div>
+
+<div id="hint" class="card">드래그로 돌리고, 오른쪽 드래그나 두 손가락으로 옮기고, 휠로 확대합니다.</div>
+<div id="toast" class="card" role="status" aria-live="polite"></div>
+
+<script>
+  (function () {
+    var t = document.documentElement.getAttribute('data-theme');
+    if (t !== 'light' && t !== 'dark') document.documentElement.removeAttribute('data-theme');
+    window.addEventListener('error', function (e) {
+      var m = document.getElementById('loadmsg');
+      var l = document.getElementById('load');
+      if (m && l && !l.classList.contains('done')) { m.textContent = '오류가 났습니다: ' + (e.message || '스크립트를 불러오지 못했습니다'); l.classList.add('failed'); }
+    }, true);
+  })();
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
