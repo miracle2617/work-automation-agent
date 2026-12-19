@@ -1,0 +1,19 @@
+{"title":"기능 점검 덱","subtitle":"모든 레이아웃","typeLabel":"점검","toc":[{"title":"요약","note":"a"},{"title":"표","note":"b"}],
+ "slides":[
+  {"layout":"summary","title":"요약","lead":"결론","kpis":[{"label":"A","value":"1","note":"n"},{"label":"B","value":"2"}],"bullets":["하나","둘"]},
+  {"layout":"bullets","title":"글머리","bullets":["문자열",{"title":"제목","body":"본문 **굵게**"}],"source":"출처(2026)","note":"각주"},
+  {"layout":"cards","title":"카드","items":[{"title":"a","body":"b","value":"10%"},{"title":"c","body":"d"}]},
+  {"layout":"compare","title":"비교","left":{"title":"L","bullets":["1"]},"right":{"title":"R","bullets":["2"],"highlight":true},"verdict":"R"},
+  {"layout":"process","title":"단계","steps":[{"title":"1","body":"a"},{"title":"2","body":"b"},{"title":"3","body":"c"}]},
+  {"layout":"timeline","title":"일정","milestones":[{"when":"1월","title":"a","body":"b"},{"when":"2월","title":"c","body":"d"},{"when":"3월","title":"e","body":"f"}]},
+  {"layout":"stats","title":"숫자","stats":[{"value":"1.8조","label":"시장","note":"달러"},{"value":"+126%","label":"성장"}]},
+  {"layout":"table","title":"표","table":{"cols":["a","b"],"rows":[["1","2"],["3","4"]],"aligns":["l","r"]},"bullets":["메모"]},
+  {"layout":"chart","title":"막대","chart":{"type":"col","title":"t","cats":["가","나","다"],"series":[{"name":"s1","values":[1,2,3]},{"name":"s2","values":[3,2,1]}]},"bullets":["읽기"]},
+  {"layout":"chart","title":"선","chart":{"type":"line","cats":["1","2"],"series":[{"name":"s","values":[1,2]}]}},
+  {"layout":"chart","title":"파이","chart":{"type":"pie","cats":["a","b"],"series":[{"name":"s","values":[60,40]}]}},
+  {"layout":"chart","title":"도넛","chart":{"type":"doughnut","cats":["a","b"],"series":[{"name":"s","values":[60,40]}]}},
+  {"layout":"chart","title":"영역·가로막대","chart":{"type":"bar","cats":["a","b"],"series":[{"name":"s","values":[6,4]}]}},
+  {"layout":"statement","title":"한 문장","statement":"핵심 메시지","lead":"보조","bullets":["근거"]},
+  {"layout":"unknown-layout","title":"모르는 레이아웃은 글머리로","bullets":["대체"]}
+ ],
+ "closing":{"kicker":"NEXT","title":"끝","lead":"다음"}}

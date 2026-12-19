@@ -1,0 +1,11 @@
+{"kind":"proposal","typeLabel":"제안서","title":"기능 점검 문서","subtitle":"모든 블록","lead":"요약 **굵게**","kpis":[{"label":"a","value":"1","note":"n"}],
+ "sections":[{"heading":"블록","takeaway":"모두","lead":"도입","blocks":[
+  {"type":"p","text":"문단 [1]"},{"type":"h","text":"소제목"},{"type":"bullets","items":["a",{"title":"t","body":"b"}]},
+  {"type":"numbered","items":["1","2"]},{"type":"table","caption":"표","cols":["a","b"],"rows":[["1","2"]],"aligns":["left","right"],"source":"s"},
+  {"type":"callout","tone":"good","title":"좋음","text":"t"},{"type":"callout","tone":"bad","title":"나쁨","text":"t"},
+  {"type":"quote","text":"인용","by":"누구"},{"type":"kv","rows":[["키","값"]]},
+  {"type":"chart","chartType":"line","title":"선","cats":["1","2"],"series":[{"name":"s","values":[1,2]}],"source":"s"},
+  {"type":"chart","chartType":"pie","title":"파이","cats":["a","b"],"series":[{"name":"s","values":[1,2]}]}]},
+  {"heading":"두 번째","lead":"도입만 있는 장"}],
+ "actions":[{"task":"할 일","owner":"담당","due":"내일"}],"approval":true,
+ "meta":{"to":"고객사","period":"3개월","budget":"1억 원"}}

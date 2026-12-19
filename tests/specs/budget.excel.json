@@ -1,0 +1,28 @@
+{
+  "title": "다음 분기 마케팅 예산 계획",
+  "sheets": [
+    {"name": "예산 계획", "showGrid": false, "tabColor": "2F5BD7",
+     "cells": {"A1": "다음 분기 마케팅 예산 계획", "A2": "총예산과 비중(파란 칸)을 바꾸면 모든 금액이 다시 계산됩니다. 비중은 예시(가정)입니다.",
+               "A4": "총예산(원)", "B4": 50000000},
+     "ranges": [
+       {"at": "A6", "rows": [
+         ["항목", "비중", "분기 예산", "1개월", "2개월", "3개월", "주요 집행 내용"],
+         ["광고", 0.5, "=$B$4*B7", "=C7*0.3", "=C7*0.3", "=C7-D7-E7", "검색·SNS 광고, 리타기팅"],
+         ["행사", 0.3, "=$B$4*B8", "=C8*0.2", "=C8*0.5", "=C8-D8-E8", "고객 세미나 1회, 박람회 부스"],
+         ["콘텐츠 제작", 0.2, "=$B$4*B9", "=C9/3", "=C9/3", "=C9-D9-E9", "영상 2편, 블로그·카드뉴스"],
+         ["합계", "=SUM(B7:B9)", "=SUM(C7:C9)", "=SUM(D7:D9)", "=SUM(E7:E9)", "=SUM(F7:F9)", ""]
+       ]},
+       {"at": "A12", "rows": [["점검", ""], ["비중 합계 100%", "=IF(ROUND(B10,4)=1,\"정상\",\"비중 합계를 100%로 맞추세요\")"], ["예산 차이(원)", "=B4-C10"]]}
+     ],
+     "styles": [{"range": "A1", "style": "title"}, {"range": "A2", "style": "note"}, {"range": "A4", "style": "kpiLabel"}, {"range": "B4", "style": "input", "numFmt": "#,##0\"원\""},
+                {"range": "A6:G6", "style": "header"}, {"range": "B7:B9", "style": "input", "numFmt": "0%"}, {"range": "B10", "numFmt": "0%"},
+                {"range": "C7:F10", "numFmt": "#,##0"}, {"range": "A10:G10", "style": "total"}, {"range": "A12:B12", "style": "subheader"}, {"range": "B14", "numFmt": "#,##0"}],
+     "merges": ["A1:G1", "A2:G2"], "colWidths": {"A": 16, "B": 10, "C": 16, "D": 14, "E": 14, "F": 14, "G": 30},
+     "conditionalFormats": [{"range": "B13", "type": "containsText", "text": "맞추세요", "style": "bad"}],
+     "dataValidations": [{"range": "B7:B9", "type": "decimal", "operator": "between", "min": 0, "max": 1, "error": "0%~100% 사이로 입력하세요"}],
+     "charts": [{"type": "doughnut", "title": "항목별 예산 비중", "categories": "A7:A9", "series": [{"name": "분기 예산", "values": "C7:C9"}], "at": "I4"},
+                {"type": "col", "title": "월별 집행 계획", "categories": "D6:F6", "series": [{"name": "광고", "values": "D7:F7"}, {"name": "행사", "values": "D8:F8"}, {"name": "콘텐츠 제작", "values": "D9:F9"}], "at": "I20"}],
+     "freeze": "A7"}
+  ],
+  "checklist": [{"ask": "마케팅 예산 계획 엑셀", "where": "예산 계획 시트"}, {"ask": "항목은 광고, 행사, 콘텐츠 제작", "where": "A7:A9"}, {"ask": "총 5천만원", "where": "B4 = 50,000,000원, 합계 C10"}]
+}

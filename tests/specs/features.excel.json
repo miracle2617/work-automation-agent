@@ -1,0 +1,256 @@
+{
+ "title": "기능 점검 통합문서",
+ "names": [
+  {
+   "name": "세율",
+   "ref": "'설정'!$B$2"
+  }
+ ],
+ "sheets": [
+  {
+   "name": "설정",
+   "cells": {
+    "A1": "설정",
+    "A2": "세율",
+    "B2": 0.1
+   }
+  },
+  {
+   "name": "데이터",
+   "cells": {
+    "A1": "판매 데이터"
+   },
+   "ranges": [
+    {
+     "at": "A3",
+     "rows": [
+      [
+       "날짜",
+       "지역",
+       "품목",
+       "수량",
+       "단가",
+       "매출",
+       "세후"
+      ],
+      [
+       "2026-01-05",
+       "서울",
+       "A",
+       10,
+       1000,
+       "=D4*E4",
+       "=F4*(1-세율)"
+      ],
+      [
+       "2026-02-10",
+       "부산",
+       "B",
+       5,
+       2000,
+       "=D5*E5",
+       "=F5*(1-세율)"
+      ],
+      [
+       "2026-03-15",
+       "서울",
+       "B",
+       8,
+       2000,
+       "=D6*E6",
+       "=F6*(1-세율)"
+      ],
+      [
+       "2026-03-20",
+       "대구",
+       "A",
+       3,
+       1000,
+       "=D7*E7",
+       "=F7*(1-세율)"
+      ]
+     ]
+    }
+   ],
+   "styles": [
+    {
+     "range": "A3:G3",
+     "style": "header"
+    },
+    {
+     "range": "F4:G7",
+     "numFmt": "#,##0"
+    },
+    {
+     "range": "A4:A7",
+     "numFmt": "yyyy-mm-dd"
+    }
+   ],
+   "tables": [
+    {
+     "range": "A3:G7",
+     "name": "Sales",
+     "style": "TableStyleMedium2"
+    }
+   ],
+   "freeze": "A4",
+   "autoFilter": "A3:G7",
+   "conditionalFormats": [
+    {
+     "range": "F4:F7",
+     "type": "dataBar"
+    },
+    {
+     "range": "D4:D7",
+     "type": "colorScale"
+    },
+    {
+     "range": "G4:G7",
+     "type": "cellIs",
+     "operator": ">=",
+     "value": 10000,
+     "style": "good"
+    },
+    {
+     "range": "E4:E7",
+     "type": "iconSet"
+    }
+   ],
+   "dataValidations": [
+    {
+     "range": "B4:B7",
+     "type": "list",
+     "options": [
+      "서울",
+      "부산",
+      "대구"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "분석",
+   "cells": {
+    "A1": "지역별 분석",
+    "A3": "지역",
+    "B3": "매출 합계",
+    "C3": "건수",
+    "D3": "평균",
+    "E3": "순위",
+    "A4": "=SORT(UNIQUE(데이터!B4:B7))",
+    "B4": "=SUMIFS(데이터!F4:F7,데이터!B4:B7,A4#)",
+    "C4": "=COUNTIFS(데이터!B4:B7,A4#)",
+    "D4": "=IFERROR(B4#/C4#,0)",
+    "E4": "=RANK.EQ(B4,B$4:B$6)",
+    "G3": "조회",
+    "G4": "=XLOOKUP(\"부산\",데이터!B4:B7,데이터!F4:F7)",
+    "G5": "=LET(x,SUM(데이터!F4:F7),x/1000)",
+    "G6": "=TEXTJOIN(\",\",TRUE,UNIQUE(데이터!C4:C7))",
+    "G7": "=NETWORKDAYS(DATE(2026,1,1),DATE(2026,1,31))",
+    "G8": "=PMT(0.05/12,36,-10000000)",
+    "G9": "=FILTER(데이터!A4:A7,데이터!D4:D7>5)"
+   },
+   "styles": [
+    {
+     "range": "A1",
+     "style": "title"
+    },
+    {
+     "range": "A3:E3",
+     "style": "header"
+    }
+   ],
+   "merges": [
+    "A1:E1"
+   ],
+   "colWidths": {
+    "A": 12,
+    "G": 16
+   },
+   "charts": [
+    {
+     "type": "col",
+     "title": "지역별 매출",
+     "categories": "A4:A6",
+     "series": [
+      {
+       "name": "매출",
+       "values": "B4:B6"
+      }
+     ],
+     "at": "I3"
+    },
+    {
+     "type": "pie",
+     "title": "비중",
+     "categories": "A4:A6",
+     "series": [
+      {
+       "name": "매출",
+       "values": "B4:B6"
+      }
+     ],
+     "at": "I20"
+    },
+    {
+     "type": "line",
+     "title": "선",
+     "categories": "A4:A6",
+     "series": [
+      {
+       "name": "건수",
+       "values": "C4:C6"
+      }
+     ],
+     "at": "Q3"
+    }
+   ],
+   "showGrid": false,
+   "tabColor": "2F5BD7",
+   "orientation": "landscape"
+  },
+  {
+   "name": "피벗",
+   "cells": {
+    "A1": "지역×품목 매출 피벗",
+    "H3": "검산: 원본 매출 합계",
+    "H4": "=SUM(데이터!F4:F7)"
+   },
+   "pivots": [
+    {
+     "source": "데이터!A3:G7",
+     "rows": [
+      "지역"
+     ],
+     "columns": [
+      "품목"
+     ],
+     "values": [
+      {
+       "field": "매출",
+       "fn": "sum"
+      }
+     ],
+     "at": "A3"
+    },
+    {
+     "source": "데이터!A3:G7",
+     "rows": [
+      "품목"
+     ],
+     "values": [
+      {
+       "field": "수량",
+       "fn": "sum"
+      },
+      {
+       "field": "단가",
+       "fn": "average"
+      }
+     ],
+     "at": "A12"
+    }
+   ]
+  }
+ ]
+}

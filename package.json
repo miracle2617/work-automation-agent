@@ -1,0 +1,7 @@
+{
+  "name": "doc-maker",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
