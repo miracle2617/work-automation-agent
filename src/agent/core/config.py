@@ -32,6 +32,10 @@ class Settings:
             return default
         return value
 
+    def with_overrides(self, **values: str) -> "Settings":
+        """A copy of these settings with some keys replaced (e.g. a per-user AGENT_OUTPUT_DIR)."""
+        return Settings({**self._values, **values})
+
     def require(self, key: str, hint: str) -> str:
         value = self.get(key)
         if not value:
